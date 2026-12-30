@@ -1,0 +1,6 @@
+{
+  "name": "veyrsoll-walk-module",
+  "private": true,
+  "type": "module",
+  "dependencies": {"spacetimedb": "2.18.0"}
+}

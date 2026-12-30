@@ -1,0 +1,16 @@
+{
+  "name": "veyrsoll-landing",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "workspaces": ["spacetimedb"],
+  "scripts": {
+    "check": "tsc -p spacetimedb",
+    "prepare-world": "node realm.mjs prepare",
+    "start": "node realm.mjs serve",
+    "test": "node prove.mjs"
+  },
+  "dependencies": {"ws": "8.18.3", "spacetimedb": "2.18.0"},
+  "devDependencies": {"typescript": "5.9.3"}
+}

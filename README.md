@@ -60,3 +60,17 @@ Use `-TestCarry` for the complete occupied-shop round trip. The test walks the c
 The textures in `Art` and the original score and foley in `Content/Listening` were created for this project with image and audio generation tools. The lettering uses EB Garamond and Inter, distributed with their SIL Open Font Licenses in `Resources/Lettering`. The editor scripts in `Tools` are for authoring the map, materials and recordings. Play uses the checked-in Unreal assets directly.
 
 The original fictional portrait atlases are fitted to articulated characters by `Tools/fit.mjs` using MediaPipe Tasks Vision. The topology is adapted from MediaPipe under the [Apache License](Resources/Cast/media-license.txt). No camera is used. The model and authoring packages are unnecessary at runtime. The fitted surface coordinates are in `Resources/Cast/Residents.json`.
+
+### Local shared-world test
+
+The Windows game above runs solo. A separate protocol test in `World` connects two clients to one SpacetimeDB database over loopback. It verifies the occupied-shop rules, identity continuity, individual receipts, a failed placement, a disconnect and a reverse trip. It does not yet connect two Unreal games. Hosting, public accounts and scale testing remain open.
+
+For this test, use Windows x64, Node 24.22.1 and the [SpacetimeDB 2.18.0 Windows release](https://github.com/clockworklabs/SpacetimeDB/releases/tag/v2.18.0). Set `VEYRSOLL_DB_BIN` to the folder holding the official CLI and standalone executables. From `World` run the following commands.
+
+```powershell
+npm ci --ignore-scripts
+npm run check
+node realm.mjs serve --lab=first-walk
+```
+
+When the operator prints `VEYS_REALM_READY`, run `npm test` in a second terminal in `World`. Use Ctrl+C in the first terminal to stop the test world. Each complete test spends the simulated escrow. Pick a fresh lab name on the next run. Lab data, local keys and CLI state stay in `Saved/RealmLab`. The lab uses only 127.0.0.1 on ports 3755 and 3757. No public server or paid account is required. The turning gauge and loaded cart are represented by validated actions at the designated plots. Physical cart handling is still to come.
