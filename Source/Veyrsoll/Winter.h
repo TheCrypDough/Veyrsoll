@@ -4,7 +4,16 @@
 #include "GameFramework/GameModeBase.h"
 #include "GameFramework/HUD.h"
 #include "GameFramework/SaveGame.h"
+#include "Kismet/BlueprintFunctionLibrary.h"
 #include "Winter.generated.h"
+
+UCLASS()
+class UDisplayWorkflow : public UBlueprintFunctionLibrary {
+    GENERATED_BODY()
+public:
+    UFUNCTION(BlueprintCallable,Category="Veyrsoll|Art")
+    static bool PrepareTexture(class UTexture2D* Texture);
+};
 
 UCLASS()
 class AWinterWalk : public AGameModeBase {
@@ -31,7 +40,15 @@ public:
     FString Hint, Caption;
     float Time=0, Until=0, Started=-1;
     int Focus=-1, Shot=0;
-    bool Wide=false, Inspect=false, Testing=false;
+    bool Wide=false, Inspect=false, Testing=false, Restoring=false;
+    UPROPERTY() TObjectPtr<AActor> Twin;
+    UPROPERTY() TArray<TObjectPtr<AActor>> Seals;
+    TArray<FVector> Trail, Replay;
+    float SampleAt=0, ReplayAt=0, Ready=0, LastTrail=0, Cooling=0;
+    bool bPaired=false;
+    void Split();
+    void Echo(float Seconds);
+    void Line(const FString& Words,float Duration=4.f);
     void BuildStreet();
     void Refresh();
     void WriteBook();

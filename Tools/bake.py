@@ -14,13 +14,15 @@ def texture(name):
         task = u.AssetImportTask()
         for field, value in dict(filename=os.path.join(root, "Art", name+".png"),
                                  destination_path=folder, automated=True, save=True,
-                                 replace_existing=False, async_=False).items():
-            if field != 'async_':
-                task.set_editor_property(field, value)
+                                 replace_existing=False).items():
+            task.set_editor_property(field, value)
         tools.import_asset_tasks([task])
     tex = library.load_asset(path)
     if not tex:
         raise RuntimeError("Texture unavailable " + name)
+    # All source files sit in Art/ under the texture's name.
+    if not u.DisplayWorkflow.prepare_texture(tex):
+        raise RuntimeError("Can't detach machine-specific import history from " + name)
     tex.set_editor_property("never_stream", True)
     library.save_asset(path)
     return tex
