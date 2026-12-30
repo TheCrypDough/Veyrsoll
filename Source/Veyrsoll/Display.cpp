@@ -18,15 +18,20 @@ void AWinterWalk::BuildStreet(){
     Lantern=Load(TEXT("/Game/Display/Leaded.Leaded"));
     Glow=Load(TEXT("/Game/Display/Filament.Filament"));
     Sky=Load(TEXT("/Game/Display/Beyond.Beyond"));
+    Spruce=Load(TEXT("/Game/Display/Balsam.Balsam"));
+    Metal=Load(TEXT("/Game/Display/Brasswork.Brasswork"));
+    Drift=Load(TEXT("/Game/Display/Drifts.Drifts"));
+    Road=Load(TEXT("/Game/Display/Pavement.Pavement"));
     auto* W=GetWorld();
     Maker B(W,this);
     B.Workshop();
     B.Bake(V::ZeroVector,false);
     auto Sun=[&](FRotator Turn,C Tint,float Power,bool Shadows){
-        auto* L=W->SpawnActor<ADirectionalLight>();
+        auto* L=Stamp<ADirectionalLight>(W);
         auto* D=CastChecked<UDirectionalLightComponent>(L->GetLightComponent());
         D->SetMobility(EComponentMobility::Movable);
         D->SetCastShadows(Shadows);
+        D->SetForwardShadingPriority(Shadows?2:0);
         D->SetLightColor(Tint,false);
         D->SetIntensity(Power);
         D->SetDynamicShadowDistanceMovableLight(5100);
@@ -35,7 +40,7 @@ void AWinterWalk::BuildStreet(){
     };
     Sun(FRotator(-46,201,0),C(.51f,.69f,1),2.9f,true);
     Sun(FRotator(-31,37,0),C(.49f,.6f,1),.81f,false);
-    auto* Fog=W->SpawnActor<AExponentialHeightFog>();
+    auto* Fog=Stamp<AExponentialHeightFog>(W);
     auto* Haze=Fog->GetComponent();
     Haze->SetMobility(EComponentMobility::Movable);
     Haze->SetFogDensity(.012f);
@@ -53,35 +58,25 @@ void AWinterWalk::BuildStreet(){
         B.Box(V(1300+3708*side,0,-181),59,6798,39,Brass);
     }
     B.Stop(V(1200,0,-71),V(3270,3250,71));
-    // Broad snow banks, brick road and a tabletop creek. The repeated cards are
-    // offset to avoid a continuous mortar seam leading directly into the eye.
+    // The walking plane is continuous across the joint lines.
     for(int i=0;i<2;i++){
-        double Left=i?2000:-2250,Right=i?4950:1312;
+        const double Left=i?2000:-2250,Right=i?4950:1312;
         const int Rows=11;
-        double Stride=(Right-Left)/Rows;
+        const double Stride=(Right-Left)/Rows;
         for(int j=0;j<Rows;j++){
             const double x=Left+(j+.5)*Stride;
             for(int k=-7;k<=7;k++){
                 const double YCentre=k*449;
-                B.Box(V(x,YCentre,-63),Stride+1,450,118,Frost*B.Range(.91,1.),Timber,3);
+                B.Box(V(x,YCentre,-61.35),Stride+.02,449.1,120,Frost, Powder,1);
             }
-            for(int k=-1;k<=1;k++){
-                const double y=k*204;
-                B.Card(V(x,y,-.4),Y*102.3,-X*(Stride*.501),Frost*B.Range(.76,.94),Timber,2);
-            }
+            B.Card(V(x,0,-.68),Y*311,-X*(Stride*.50002),Frost*.64f,Powder,1);
             if(i==0)for(int side:{-1,1}){
                 B.Box(V(x,side*311,4),Stride,24,15,Iron);
                 B.Box(V(x,side*311,13),Stride,23,5,Frost);
             }
         }
-        for(int j=0;j<180;j++){
-            double x=B.Range(Left,Right);
-            double y=(j%2?1:-1)*B.Range(225,324);
-            V Q(x,y,0);
-            double Radius=B.Range(19,68);
-            B.Rod(Q-Z*5,Q+Z*B.Range(1,7),Radius,Radius*.47,Frost,9);
-            B.Rod(Q+Z,Q+Z*B.Range(3,8),Radius*.48,.3,Frost,9);
-        }
+        B.Paving(Left,Right);
+        B.Bake();
     }
     B.Crossing();
     B.Bake();
@@ -115,22 +110,13 @@ void AWinterWalk::BuildStreet(){
         B.Fir(V(2240+j*135,-856+j*63,0),B.Range(313,578));
     }
     B.Bake();
-    // Painted brass machine at the entrance. A second slip is already moving.
-    B.Box(V(269,-151,52),70,64,103,Pine);
-    B.Stop(V(269,-151,48),V(38,34,56));
-    for(double h:{6.,18.,94.,106.})B.Box(V(269,-151,h),78,72,6,Brass);
-    B.Box(V(276,-151,138),47,54,66,Ruby);
-    B.Box(V(251,-151,150),7,51,6,Brass);
-    B.Box(V(250,-151,128),6,44,11,Iron);
-    B.Box(V(276,-151,172),57,67,7,Frost);
-    B.Rod(V(276,-151,176),V(276,-151,190),17,8,Brass,16);
-    B.Rod(V(276,-151,190),V(276,-151,207),8,6,Honey,12,Bulb);
-    B.Lamp(V(183,-148,155),840,269);
-    B.Letter(V(226,-151,63),Y,Z,10,TEXT("FARES"),Ivory,Plain);
-    B.Bake();
-    B.Box(V(224,-151,128),46,25,1.4,Honey*.66f,Bulb);
-    B.Box(V(214,-151,129),1,27,1.5,Ruby);
+    B.FarePress();
     Portal=B.Bake();
+    B.Line(-Z*2,Z*14.5,.59,Coal);
+    B.Line(V(0,0,1),V(0,0,14.5),.28,Brass);
+    B.Bead(Z*14.4,1.1,Aqua*.57f);
+    B.Globe(V::ZeroVector,1.46,Ivory,Alloy,2,10);
+    MinuteHand=B.Bake(V(235,-151,147.4));
 
     // Twin pressure plates, inset into the public platform.
     for(int s:{-1,1}){
@@ -149,7 +135,7 @@ void AWinterWalk::BuildStreet(){
         }
         B.Standard(V(3440,s*424,0));
     }
-    B.Letter(V(3480,0,371),Y,Z,32,TEXT("D H O R V E S S"),Ivory,Plain);
+    B.Letter(V(3476,0,371),Y,Z,32,TEXT("D H O R V E S S"),Ivory,Plain);
     B.Box(V(3500,0,370),37,504,75,Iron);
     for(double z:{333.,409.})B.Box(V(3495,0,z),49,521,7,Brass);
     B.Box(V(3495,0,417),63,526,9,Frost);
@@ -166,6 +152,7 @@ void AWinterWalk::BuildStreet(){
     B.Locomotive();
     Train=B.Bake(V(3850,0,6));
     B.Lamp(V(3551,-141,193),2827,610);
+    if(!W->IsGameWorld())return;
     // Moving motes. Their centres sit at different depths in world space.
     for(int j=0;j<5800;j++){
         const double r=B.Range(.22,1.85);
@@ -194,6 +181,6 @@ void AWinterWalk::BuildStreet(){
         Seals.Add(B.Bake(V(3235,s*205,8),false));
         Seals.Last()->SetActorHiddenInGame(true);
     }
-    Lookout=W->SpawnActor<ACameraActor>(V(-1389,-2410,2480),FRotator(-28,34,0));
+    Lookout=Stamp<ACameraActor>(W,V(-1389,-2410,2480),FRotator(-28,34,0));
     CastChecked<ACameraActor>(Lookout)->GetCameraComponent()->SetFieldOfView(74.f);
 }

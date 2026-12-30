@@ -23,3 +23,6 @@ Config/DefaultGameUserSettings.ini
 /Plugins/*/Intermediate/
 /Plugins/*/Binaries/
 .DS_Store
+# Unreal may auto-create private, machine-specific font faces on a workstation.
+# The packaged fonts and their licenses are in Resources/Lettering instead.
+/Content/Lettering/

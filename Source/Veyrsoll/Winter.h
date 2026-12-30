@@ -13,6 +13,8 @@ class UDisplayWorkflow : public UBlueprintFunctionLibrary {
 public:
     UFUNCTION(BlueprintCallable,Category="Veyrsoll|Art")
     static bool PrepareTexture(class UTexture2D* Texture);
+    UFUNCTION(BlueprintCallable,Category="Veyrsoll|Art")
+    static bool PrepareRecording(class USoundWave* Recording);
 };
 
 UCLASS()
@@ -30,6 +32,14 @@ public:
     UPROPERTY() TObjectPtr<AActor> Light;
     UPROPERTY() TObjectPtr<AActor> Snow;
     UPROPERTY() TObjectPtr<AActor> Portal;
+    UPROPERTY() TObjectPtr<AActor> MinuteHand;
+    float HandTurn=0;
+    float DialTime=-100;
+    bool bPauseMenu=false;
+    float Sensitivity=1.f;
+    bool bInvertLook=false;
+    bool bHeadMotion=true;
+    void RestartJourney();
     UPROPERTY() TObjectPtr<AActor> Eye;
     UPROPERTY() TObjectPtr<class UWinterMemory> Notebook;
     UPROPERTY() TObjectPtr<class UMaterialInterface> Glow;
@@ -37,6 +47,10 @@ public:
     UPROPERTY() TObjectPtr<class UMaterialInterface> Lantern;
     UPROPERTY() TObjectPtr<class UMaterialInterface> Detail;
     UPROPERTY() TObjectPtr<class UMaterialInterface> Sky;
+    UPROPERTY() TObjectPtr<class UMaterialInterface> Spruce;
+    UPROPERTY() TObjectPtr<class UMaterialInterface> Metal;
+    UPROPERTY() TObjectPtr<class UMaterialInterface> Drift;
+    UPROPERTY() TObjectPtr<class UMaterialInterface> Road;
     FString Hint, Caption;
     float Time=0, Until=0, Started=-1;
     int Focus=-1, Shot=0;
@@ -53,6 +67,18 @@ public:
     void Refresh();
     void WriteBook();
     void CheckWalk();
+    void CheckInput();
+    bool bCheckingInput=false;
+    void StartSound();
+    void PlayCue(FName Id, float Volume=1.f, float Pitch=1.f);
+    void SoundTick(float Seconds);
+    UPROPERTY() TMap<FName,TObjectPtr<class USoundWave>> Cues;
+    UPROPERTY() TObjectPtr<class UAudioComponent> Music;
+    UPROPERTY() TObjectPtr<class UAudioComponent> Wind;
+    float NextMusic=0.f, FootDistance=0.f;
+    int FootIndex=0;
+    bool bMuted=false, bGuide=true;
+    void ToggleSound();
 };
 
 UCLASS()
@@ -64,6 +90,7 @@ public:
     virtual void BeginPlay() override;
     UPROPERTY() TObjectPtr<class UCameraComponent> Lens;
     float Steps=0, Pace=0, Stride=0;
+    bool bInputStarted=false;
 };
 
 UCLASS()
@@ -71,6 +98,8 @@ class AWinterLetter : public AHUD {
     GENERATED_BODY()
 public:
     virtual void DrawHUD() override;
+    UPROPERTY(Transient) TObjectPtr<class UFont> Book;
+    UPROPERTY(Transient) TObjectPtr<class UFont> Label;
 };
 
 UCLASS()
@@ -79,4 +108,22 @@ class UWinterMemory : public USaveGame {
 public:
     UPROPERTY(SaveGame) int32 Marks=0;
     UPROPERTY(SaveGame) int32 Ending=0;
+};
+
+// Lightweight level anchor. Its preview is transient and never cooked into a map.
+UCLASS()
+class ADhorvessPreview : public AActor {
+    GENERATED_BODY()
+public:
+    ADhorvessPreview();
+#if WITH_EDITOR
+    virtual void PostRegisterAllComponents() override;
+    bool PreviewReady(float Seconds);
+    void SchedulePreview();
+    virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+    virtual void Destroyed() override;
+    void ClearPreview();
+    TArray<TWeakObjectPtr<AActor>> Generated;
+    bool bBuilt=false, bPositioned=false, bScheduled=false;
+#endif
 };

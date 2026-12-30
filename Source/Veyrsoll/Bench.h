@@ -18,7 +18,32 @@ const V X(1,0,0), Y(0,1,0), Z(0,0,1);
 const C Oak(.115f,.044f,.021f), Iron(.029f,.04f,.055f), Pine(.02f,.125,.093f),
     Brass(.68f,.321f,.078f), Ruby(.38f,.016f,.018f), Ivory(.78f,.69f,.47f),
     Frost(.84f,.91f,1), Ice(.24f,.42f,.58f), Honey(1,.421f,.094f), Coal(.013f,.016f,.024f), Aqua(.18f,.81f,1);
-enum Paint {Plain, Timber, Shop, Bulb, Room, Paints};
+enum Paint {Plain, Timber, Shop, Bulb, Room, Needles, Alloy, Powder, Setts, Paints};
+
+// Real game actors and editor proxies use the same source of geometry. Proxies
+// never enter the level package, the undo buffer, a PIE duplicate or a save.
+template<class T=AActor> T* Stamp(UWorld* World,V P=V::ZeroVector,FRotator Angle=FRotator::ZeroRotator) {
+    FActorSpawnParameters Args;
+    Args.SpawnCollisionHandlingOverride=ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+    Args.ObjectFlags=RF_Transient|RF_DuplicateTransient|RF_TextExportTransient;
+#if WITH_EDITOR
+    const bool Editor=World->WorldType==EWorldType::Editor;
+    if(Editor){
+        Args.bTemporaryEditorActor=true;
+        Args.bHideFromSceneOutliner=true;
+        Args.bCreateActorPackage=false;
+    }
+#endif
+    T* Item=World->SpawnActor<T>(P,Angle,Args);
+#if WITH_EDITOR
+    if(Editor&&Item){
+        // The proxies are already transient. Marking them editor-only
+        // also hides them from Game View and high resolution screenshots.
+        Item->Tags.AddUnique(TEXT("DhorvessPreview"));
+    }
+#endif
+    return Item;
+}
 struct Section {
     TArray<V> Points, Normals;
     TArray<int32> Indices;
@@ -32,7 +57,7 @@ struct Maker {
     UWorld* World;
     UMaterialInterface* Mats[Paints];
     explicit Maker(UWorld* W, AWinterWalk* Walk)
-        : World(W), Mats{Walk->Surface,Walk->Detail,Walk->Lantern,Walk->Glow,Walk->Sky} {}
+        : World(W), Mats{Walk->Surface,Walk->Detail,Walk->Lantern,Walk->Glow,Walk->Sky,Walk->Spruce,Walk->Metal,Walk->Drift,Walk->Road} {}
     double Range(double A,double B){return Dice.FRandRange(float(A),float(B));}
 
     void Panel(V A,V B,V D,V E,C Tint,Paint Which=Plain,int Tile=0) {
@@ -43,7 +68,8 @@ struct Maker {
         S.Points.Append({A,B,D,E});
         S.Indices.Append({I,I+2,I+1});
         if(!D.Equals(E,.0001)) S.Indices.Append({I,I+3,I+2});
-        const double W=(Which==Timber||Which==Shop)?.5:1.;
+        const bool Atlas=Which==Timber||Which==Shop||Which==Alloy||Which==Powder||Which==Setts;
+        const double W=Atlas?.5:1.;
         const UV Origin(W*(Tile%2)+.003,W*(Tile/2)+.003);
         const double Span=W-.006;
         S.Tex.Append({Origin,Origin+UV(Span,0),Origin+UV(Span,Span),Origin+UV(0,Span)});
@@ -51,10 +77,21 @@ struct Maker {
             S.Normals.Add(Normal);S.Tangents.Add(FProcMeshTangent(Tangent,false));S.Colors.Add(Tint);
         }
     }
+    // Override just the last quad's UVs, for continuous detail across a bend.
+    void LastUV(Paint Which,UV A,UV B,UV D,UV E){
+        auto& Points=Sections[Which].Tex;
+        const int n=Points.Num();
+        Points[n-4]=A;Points[n-3]=B;Points[n-2]=D;Points[n-1]=E;
+    }
     void Card(V P,V U,V Down,C Tint,Paint Which=Plain,int Tile=0){
         Panel(P-U-Down,P+U-Down,P+U+Down,P-U+Down,Tint,Which,Tile);
     }
     void Block(V P,V A,V B,V H,C Tint,Paint Which=Plain,int Tile=0) {
+        if(Which==Plain && Tint==Brass){Which=Alloy;Tile=2;Tint=C(.995f,.94f,.91f);}
+        else if(Which==Plain && Tint==Pine){Which=Setts;Tile=2;Tint=Frost;}
+        else if(Which==Plain && Tint==Iron){Which=Setts;Tile=3;Tint=Frost;}
+        else if(Which==Plain && Tint==Frost){Which=Powder;Tile=1;}
+        else if(Which==Plain && Tint==Oak){Which=Timber;Tile=1;Tint=C(.78f,.69f,.58f);}
         // A cross B points up. The front on the -A side faces towards -A.
         Card(P-A,B,-H,Tint,Which,Tile); Card(P+A,-B,-H,Tint,Which,Tile);
         Card(P-B,-A,-H,Tint,Which,Tile); Card(P+B,A,-H,Tint,Which,Tile);
@@ -64,13 +101,16 @@ struct Maker {
         Block(P,X*(L*.5),Y*(W*.5),Z*(H*.5),Tint,Which,Tile);
     }
     void Rod(V A,V B,double R,double End,C Tint,int N=8,Paint Which=Plain){
+        int Tile=0;
+        if(Which==Plain&&Tint==Brass){Which=Alloy;Tile=2;Tint=Ivory;}
+        if(Which==Plain&&Tint==Iron){Which=Setts;Tile=3;Tint=Frost;}
         V Axis=(B-A).GetSafeNormal();
         V U=(Axis^(FMath::Abs(Axis.Z)<.9?Z:X)).GetSafeNormal(), Side=Axis^U;
         V Last=U;
         for(int j=1;j<=N;j++){
             double angle=2*PI*j/N;
             V Next=U*FMath::Cos(angle)+Side*FMath::Sin(angle);
-            Panel(A+Next*R,B+Next*End,B+Last*End,A+Last*R,Tint,Which);
+            Panel(A+Next*R,B+Next*End,B+Last*End,A+Last*R,Tint,Which,Tile);
             Last=Next;
         }
     }
@@ -92,7 +132,7 @@ struct Maker {
         }
     }
     void Lamp(V P,float Power,float Reach,C Colour=Honey){
-        auto* L=World->SpawnActor<APointLight>(P,FRotator::ZeroRotator);
+        auto* L=Stamp<APointLight>(World,P);
         auto* E=CastChecked<UPointLightComponent>(L->GetLightComponent());
         E->SetMobility(EComponentMobility::Movable);
         E->SetCastShadows(false);
@@ -103,7 +143,7 @@ struct Maker {
         E->SetVolumetricScatteringIntensity(.37f);
     }
     AActor* Bake(V Location=V::ZeroVector,bool Shadows=true){
-        auto* Parent=World->SpawnActor<AActor>();
+        auto* Parent=Stamp(World);
         auto* M=NewObject<UProceduralMeshComponent>(Parent);
         Parent->SetRootComponent(M);
         M->SetMobility(EComponentMobility::Movable);
@@ -121,7 +161,8 @@ struct Maker {
         return Parent;
     }
     void Stop(V P,V Radius){
-        auto* A=World->SpawnActor<AActor>();
+        if(!World->IsGameWorld())return;
+        auto* A=Stamp(World);
         auto* B=NewObject<UBoxComponent>(A);
         A->SetRootComponent(B);B->InitBoxExtent(Radius);B->SetCollisionProfileName(TEXT("BlockAll"));
         B->SetWorldLocation(P); B->RegisterComponent();
@@ -156,7 +197,12 @@ struct Maker {
         Bead(P+Z*294,4,Brass,Plain);
         Lamp(P+Z*244,3700,550);
     }
+    void Sprig(V Start,V End,V Spread,double Sag,C Tint);
     void Fir(V P,double H,bool Festive=false);
+    void Paving(double Left,double Right);
+    void Snowbank(V P,V Along,double Half,double Depth,double Height);
+    void FarePress();
+    void Globe(V P,double R,C Tint,Paint Which=Plain,int Tile=0,int Segments=12);
     void Shopfront(V P,V Axis,double Width,int Style);
     void Crossing();
     void Belfry(V P);

@@ -4,6 +4,7 @@
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerInput.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/CameraActor.h"
 #include "Components/CapsuleComponent.h"
@@ -45,18 +46,19 @@ void AWinterGuest::BeginPlay(){
     SetActorLocation(FVector(-277,4,96),false,nullptr,ETeleportType::TeleportPhysics);
     if(auto* P=Cast<APlayerController>(GetController())){
         P->SetControlRotation(FRotator(4.3,0,0));
-        P->SetInputMode(FInputModeGameOnly());
-        P->SetShowMouseCursor(false);
+
     }
 }
 void AWinterWalk::BeginPlay(){
     Super::BeginPlay();
-    Testing=FParse::Param(FCommandLine::Get(),TEXT("TestWalk"));
+    bCheckingInput=FParse::Param(FCommandLine::Get(),TEXT("TestControls"));
+    Testing=bCheckingInput||FParse::Param(FCommandLine::Get(),TEXT("TestWalk"));
     if(!Testing && UGameplayStatics::DoesSaveGameExist(Chapter,0)){
         Notebook=Cast<UWinterMemory>(UGameplayStatics::LoadGameFromSlot(Chapter,0));
     }
     if(!Notebook)Notebook=CastChecked<UWinterMemory>(UGameplayStatics::CreateSaveGameObject(UWinterMemory::StaticClass()));
     BuildStreet();
+    StartSound();
     Refresh();
     UE_LOG(LogTemp,Display,TEXT("VEYS_WALK_START paper=%d fate=%d"),Notebook->Marks,Notebook->Ending);
 }
@@ -65,13 +67,30 @@ void AWinterGuest::Tick(float Delta){
     auto* PC=Cast<APlayerController>(GetController());
     auto* W=GetWorld()->GetAuthGameMode<AWinterWalk>();
     if(!PC||!W||!W->Notebook||!IsLocallyControlled())return;
-    if(W->Testing)return;
-    if(PC->WasInputKeyJustPressed(EKeys::Tab))W->SetView(!W->Wide);
-    if(PC->WasInputKeyJustPressed(EKeys::Escape)){
+    if((W->Testing&&!W->bCheckingInput)||!PC->PlayerInput)return;
+    if(!bInputStarted){
+        bInputStarted=true;
+        PC->SetInputMode(FInputModeGameOnly());
+        PC->SetShowMouseCursor(false);
+    }
+    if(PC->WasInputKeyJustPressed(EKeys::M))W->ToggleSound();
+    if(PC->WasInputKeyJustPressed(EKeys::H))W->bGuide=!W->bGuide;
+    if(PC->WasInputKeyJustPressed(EKeys::Escape)||PC->WasInputKeyJustPressed(EKeys::P)){
         if(W->Wide)W->SetView(false);
         else if(W->Inspect)W->Inspect=false;
-        else PC->ConsoleCommand(TEXT("quit"));
+        else W->bPauseMenu=!W->bPauseMenu;
+        return;
     }
+    if(W->bPauseMenu){
+        if(PC->WasInputKeyJustPressed(EKeys::Q))PC->ConsoleCommand(TEXT("quit"));
+        if(PC->WasInputKeyJustPressed(EKeys::Left))W->Sensitivity=FMath::Max(.25f,W->Sensitivity-.125f);
+        if(PC->WasInputKeyJustPressed(EKeys::Right))W->Sensitivity=FMath::Min(3.f,W->Sensitivity+.125f);
+        if(PC->WasInputKeyJustPressed(EKeys::I))W->bInvertLook=!W->bInvertLook;
+        if(PC->WasInputKeyJustPressed(EKeys::B))W->bHeadMotion=!W->bHeadMotion;
+        if(PC->WasInputKeyJustPressed(EKeys::N))W->RestartJourney();
+        return;
+    }
+    if(PC->WasInputKeyJustPressed(EKeys::Tab))W->SetView(!W->Wide);
     if(W->Wide)return;
     if(PC->WasInputKeyJustPressed(EKeys::One))W->Interact(1);
     else if(PC->WasInputKeyJustPressed(EKeys::Two))W->Interact(2);
@@ -80,16 +99,16 @@ void AWinterGuest::Tick(float Delta){
     if(PC->WasInputKeyJustPressed(EKeys::R))W->Split();
     if(PC->WasInputKeyJustPressed(EKeys::SpaceBar))Jump();
     if(PC->WasInputKeyJustReleased(EKeys::SpaceBar))StopJumping();
-    float DX=0,DY=0;
-    PC->GetInputMouseDelta(DX,DY);
+    const float DX=PC->PlayerInput->GetRawKeyValue(EKeys::MouseX);
+    const float DY=PC->PlayerInput->GetRawKeyValue(EKeys::MouseY);
     auto Key=[&](FKey K){return PC->IsInputKeyDown(K)?1.f:0.f;};
     const bool Watching=PC->IsInputKeyDown(EKeys::RightMouseButton);
-    const float Sensitivity=Watching?.054f:.128f;
+    const float Sensitivity=(Watching?.054f:.128f)*W->Sensitivity;
     const float Turn=Key(EKeys::Right)-Key(EKeys::Left);
     const float Pitch=Key(EKeys::Up)-Key(EKeys::Down);
     FRotator Aim=PC->GetControlRotation().GetNormalized();
     Aim.Yaw+=DX*Sensitivity+Delta*Turn*98.f;
-    Aim.Pitch=FMath::Clamp(Aim.Pitch+DY*Sensitivity+Pitch*Delta*86.,-72.,79.);
+    Aim.Pitch=FMath::Clamp(Aim.Pitch+DY*Sensitivity*(W->bInvertLook?-1.f:1.f)+Pitch*Delta*86.,-72.,79.);
     Aim.Roll=0;
     PC->SetControlRotation(Aim);
     const float North=Key(EKeys::W)-Key(EKeys::S);
@@ -102,7 +121,7 @@ void AWinterGuest::Tick(float Delta){
     Pace=FMath::FInterpTo(Pace,GetCharacterMovement()->IsMovingOnGround()?Speed/400.f:0.f,Delta,10);
     Steps+=Delta*Speed/111.f;
     Lens->SetFieldOfView(FMath::FInterpTo(Lens->FieldOfView, Watching?42.f:Hurrying?84.f:79.f,Delta,9));
-    Lens->SetRelativeLocation(FVector(1,FMath::Sin(Steps*PI)*.62*Pace,
+    Lens->SetRelativeLocation(!W->bHeadMotion?FVector(1,0,73):FVector(1,FMath::Sin(Steps*PI)*.62*Pace,
         73+FMath::Sin(Steps*2*PI)*.91*Pace+FMath::Sin(W->Time*1.81)*.21));
 }
 void AWinterWalk::SetView(bool Overview){
@@ -123,8 +142,24 @@ void AWinterWalk::Refresh(){
 }
 void AWinterWalk::WriteBook(){
     Refresh();
-    if(Testing)return;
+    if(Testing||Restoring)return;
     if(!UGameplayStatics::SaveGameToSlot(Notebook,Chapter,0))Line(TEXT("Couldn't save this visit. The train is still yours tonight."),6);
+}
+void AWinterWalk::RestartJourney(){
+    // A replay uses another notebook. It cannot overwrite the first journey.
+    Restoring=true;
+    Notebook=CastChecked<UWinterMemory>(UGameplayStatics::CreateSaveGameObject(UWinterMemory::StaticClass()));
+    bPauseMenu=Inspect=bPaired=Wide=false;
+    Started=-1;
+    Trail.Reset();
+    Replay.Reset();
+    if(Twin)Twin->SetActorHiddenInGame(true);
+    if(auto* PC=GetWorld()->GetFirstPlayerController()){
+        if(APawn* Guest=PC->GetPawn())Guest->SetActorLocation(FVector(-277,4,96),false,nullptr,ETeleportType::TeleportPhysics);
+        PC->SetControlRotation(FRotator(4.3,0,0));
+    }
+    Refresh();
+    Line(TEXT("A second telling. Your first journey will stay in the book."),4);
 }
 void AWinterWalk::Interact(int Choice){
     if(Wide||!Notebook)return;
@@ -133,6 +168,8 @@ void AWinterWalk::Interact(int Choice){
         if(Choice==1||Choice==2){
             Notebook->Ending=Choice;
             Started=Time;
+            if(Choice==1)PlayCue(TEXT("Departure"),.81f);
+            else PlayCue(TEXT("ShadowSwell"),.78f,.62f);
             Line(Choice==1?TEXT("The shadow boards. For the first time in years, the train has a passenger."):
                 TEXT("You tear both tickets. Under the platform, a thousand windows open."),7.f);
             WriteBook();
@@ -142,6 +179,8 @@ void AWinterWalk::Interact(int Choice){
     if(Focus==0){
         if(!(Notebook->Marks&1)){
             Notebook->Marks|=1;
+            PlayCue(TEXT("HandPress"),.82f);
+            DialTime=Time;
             Line(TEXT("Two fares. The second ticket has your name and yesterday's date."),5);
             WriteBook();
         } else Line(TEXT("On the back, in your handwriting, two words. Bring both."));
@@ -171,6 +210,7 @@ void AWinterWalk::Split(){
     if(auto* Guest=UGameplayStatics::GetPlayerPawn(this,0))Replay.Add(Guest->GetActorLocation());
     if(Replay.IsEmpty())return;
     ReplayAt=Time;
+    PlayCue(TEXT("ShadowSwell"),.5f);
     Twin->SetActorHiddenInGame(false);
     Twin->SetActorLocation(Replay.Last());
 }
@@ -206,6 +246,7 @@ void AWinterWalk::Echo(float Delta){
     if(Own && Other==-Own && !(Notebook->Marks&4)){
         Notebook->Marks|=4;
         bPaired=true;
+        PlayCue(TEXT("ShadowSwell"),.62f,1.28f);
         Line(TEXT("Two passengers, one pulse. The carriage door opens for one of you."),5);
         WriteBook();
     }
@@ -226,6 +267,13 @@ void AWinterWalk::Tick(float Delta){
         (P.X>1250&&P.X<2070&&FMath::Abs(P.Y)<311)?1:
         (P.X>2880&&P.X<3550&&FMath::Abs(P.Y)<462)?2:-1;
     const int Steps=Notebook->Marks;
+    if(MinuteHand){
+        const float Elapsed=FMath::Clamp((Time-DialTime)/1.34f,0.f,1.f);
+        const float T=Elapsed*Elapsed*(3.f-2.f*Elapsed);
+        const float Target=(Steps&1)?1070.f*T+10.f:6.f*FMath::FloorToFloat(Time);
+        HandTurn=FMath::FInterpTo(HandTurn,Target,Delta,21.f);
+        MinuteHand->SetActorRotation(FRotator(0,0,-HandTurn));
+    }
     if(Focus==0)Hint=Steps&1?TEXT("E   Read the ticket"):TEXT("E   Take the two tickets");
     else if(Focus==1)Hint=Steps&2?TEXT("R   Call your shadow"):TEXT("E   Listen beneath the boards");
     else if(Focus==2 && Steps&4)Hint=TEXT("E   Decide who boards");
@@ -236,6 +284,7 @@ void AWinterWalk::Tick(float Delta){
     const double Shift=FMath::Fmod(Time*55.,1120.);
     Snow->SetActorLocation(FVector(39*FMath::Sin(Time*.47),31*FMath::Sin(Time*.18),-Shift));
     Echo(Delta);
+    SoundTick(Delta);
     const double Since=Started>=0?Time-Started:0.;
     double Distance=0;
     if(Notebook->Ending==1){
@@ -248,5 +297,6 @@ void AWinterWalk::Tick(float Delta){
         FVector Location=Centre+FVector(-5110*FMath::Cos(A),-5110*FMath::Sin(A),3110);
         Lookout->SetActorLocationAndRotation(Location,(Centre-Location).Rotation());
     }
-    if(Testing)CheckWalk();
+    if(bCheckingInput)CheckInput();
+    else if(Testing)CheckWalk();
 }

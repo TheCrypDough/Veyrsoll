@@ -5,7 +5,7 @@
 namespace DisplayArt {
 
 void Maker::Letter(V P,V U,V Up,double H,const FString& Text,C Colour,Paint Which){
-    auto* A=World->SpawnActor<AActor>();
+    auto* A=Stamp(World);
     auto* T=NewObject<UTextRenderComponent>(A);
     A->SetRootComponent(T);
     T->SetWorldLocationAndRotation(P, FRotationMatrix::MakeFromXZ(Up^U,Up).Rotator());
@@ -123,47 +123,66 @@ void Maker::Shopfront(V P,V A,double Width,int Style){
     Stop(Pt(Depth*.5-23,0,265),A.GetAbs()*(Depth*.5+19)+U.GetAbs()*W+Z*270);
 }
 
+void Maker::Sprig(V Start,V End,V Spread,double Sag,C Tint){
+    // Three connected panels follow wood flexing under the weight of the snow.
+    V PrevA=Start-Spread,PrevB=Start+Spread;
+    for(int i=1;i<=3;i++){
+        const double t=i/3.;
+        const V Axis=Start+(End-Start)*t-Z*(4*Sag*t*(1-t));
+        V D=Spread*(1.-.12*t);
+        V A=Axis-D, B=Axis+D;
+        Panel(PrevA,A,B,PrevB,Tint,Needles);
+        LastUV(Needles,UV((i-1)/3.,.002),UV(t,.002),UV(t,.998),UV((i-1)/3.,.998));
+        PrevA=A;PrevB=B;
+    }
+}
+
 void Maker::Fir(V P,double H,bool Festive){
-    const double R=H*.264;
-    Rod(P,P+Z*H,H*.041,.35,Oak,10);
-    const int Tiers=Festive?26:13;
+    const double R=H*Range(.228,.286);
+    const bool Close=Festive || FMath::Abs(P.Y)<1000;
+    Rod(P,P+Z*H,H*.026,.4,Oak,9);
+    const int Tiers=Festive?23:Close?15:11;
+    double Twist=Range(0,6);
     for(int j=0;j<Tiers;j++){
-        double t=double(j)/Tiers;
-        double h=H*(.13+.84*t);
-        double d=R*FMath::Pow(1.-t,.72);
-        int Count=Festive?25:13;
+        const double t=double(j)/Tiers;
+        const double h=H*(.147+.87*t);
+        const double d=R*FMath::Pow(1.-t,.82)*Range(.87,1.075);
+        const int Count=FMath::RoundToInt((Festive?17:Close?13:10)-4*t);
+        Twist+=Range(1.11,2.1);
         for(int k=0;k<Count;k++){
-            double a=2*PI*(k+Range(0,.47))/Count+1.88*j;
-            V D=X*FMath::Cos(a)+Y*FMath::Sin(a), S=Z^D;
-            V B=P+Z*(h+.076*H);
-            V Q=P+D*(d*Range(.71,1.12))+Z*(h+Range(-.031,.041)*H);
-            V M=Q*.72+B*.28;
-            const double Weight=H*(.035-.018*t)*Range(.75,1.18);
-            const C Needles=Pine*Range(.28,.93);
-            Rod(B,Q,Weight*1.61,1,Needles,5);
-            for(int s:{-1,1}){
-                V E=Q+S*(s*Weight*1.44)-Z*Weight*.45-D*Weight*.78;
-                Rod(M,E,Weight*.72,.2,Needles*.7f,4);
-                if(Festive){
-                    for(int f=0;f<5;f++){
-                        V N=M+(Q-M)*(f/5.);
-                        V F=N+S*(s*Weight*Range(.56,1.19))+Z*Weight*Range(-1,.5)+D*Weight*.42;
-                        Rod(N,F,Weight*.27,.2,Needles*Range(.6,1.65),3);
-                    }
+            const double a=2*PI*(k+Range(0,.47))/Count+Twist;
+            const V D=X*FMath::Cos(a)+Y*FMath::Sin(a), S=Z^D;
+            const V Start=P+Z*(h+.039*H);
+            const V Tip=P+D*(d*Range(.78,1.13))+Z*(h+Range(-.09,.018)*H*(1-t));
+            const double Width=(Tip-Start).Size()*Range(.126,.201);
+            const double Sag=Width*Range(.07,.49);
+            const float Value=float(Range(.38,.95)+.09*t);
+            const C Tone=C(.92f,.997f,1)*Value;
+            if(Close)Rod(Start,Tip,Width*.073,.24,Oak,4);
+            Sprig(Start,Tip,(S+Z*Range(-.41,.41))*Width,Sag,Tone);
+            Sprig(Start,Tip,(S*Range(-.49,.49)-Z)*Width,Sag,Tone*.87f);
+            if(Close){
+                for(int sign:{-1,1}){
+                    const double Cut=Range(.24,.58);
+                    const V From=Start+(Tip-Start)*Cut-Z*Sag;
+                    const V To=Tip-D*Width*.41+S*(sign*Width*Range(1.04,1.48))+Z*Width*Range(-.69,.3);
+                    Sprig(From,To,(Z+S*(sign*.45))*Width*.64,Sag*.5,Tone);
                 }
             }
-            if(Dice.FRand()>.31){
-                V A=B*.64+Q*.36+Z*Weight;
-                Rod(A,Q+Z*Weight*.16+D*2,Weight*.86,.08,Frost*Range(.68,1.),6);
-            }
             if(Festive){
-                if((k+j)%3==0)Bead(Q-Z*6,Range(4,10),k%2?Ruby:Brass,Plain);
-                Bead(Q+Z*3,Range(1.9,3.6),j%4?Honey:Ivory);
+                if((k+j)%5==1){
+                    const V Q=Tip-D*4-Z*15;
+                    Line(Tip,Q+Z*4,.51,Brass);
+                    Globe(Q,Range(5.7,11),k%2?Ruby:Ivory,k%2?Plain:Alloy,2,10);
+                }
+                Bead(Tip+Z*3,Range(2.4,4.2),j%4?Honey:Ivory);
             }
         }
     }
+    Sprig(P+Z*(H*.888),P+Z*(H*1.06),X*H*.034,0,Frost);
+    Sprig(P+Z*(H*.888),P+Z*(H*1.06),Y*H*.034,0,Frost);
     if(Festive){
-        V Top=P+Z*(H*1.08);
+        V Top=P+Z*(H*1.111);
         for(int i=0;i<8;i++){
             double a=2*PI*i/8;
             V D=Y*FMath::Cos(a)+Z*FMath::Sin(a);
@@ -171,6 +190,25 @@ void Maker::Fir(V P,double H,bool Festive){
         }
         Lamp(Top,2400,540);
         Lamp(P-X*R+Z*112,1700,511);
+    }
+}
+
+void Maker::Globe(V P,double R,C Tint,Paint Which,int Tile,int Segments){
+    const int Rows=FMath::Max(4,Segments/2);
+    auto Pt=[&](int i,int j){
+        double a=i*2.*PI/Segments,b=j*PI/Rows;
+        const double r=R*FMath::Sin(b);
+        return P+V(r*FMath::Cos(a),r*FMath::Sin(a),R*FMath::Cos(b));
+    };
+    for(int i=0;i<Segments;i++)for(int j=0;j<Rows;j++){
+        int32 First=Sections[Which].Points.Num();
+        Panel(Pt(i,j),Pt(i,j+1),Pt(i+1,j+1),Pt(i+1,j),Tint,Which,Tile);
+        auto& Batch=Sections[Which];
+        for(int k=0;k<4;k++){
+            const V N=(Batch.Points[First+k]-P).GetSafeNormal();
+            Batch.Normals[First+k]=N;
+            Batch.Tangents[First+k]=FProcMeshTangent(FMath::Abs(N.Z)>.999?X:(Z^N).GetSafeNormal(),false);
+        }
     }
 }
 

@@ -10,6 +10,8 @@ root = u.Paths.convert_relative_path_to_full(u.Paths.project_dir())
 
 def texture(name):
     path = folder + "/" + name
+    if library.does_asset_exist(path):
+        return library.load_asset(path)
     if not library.does_asset_exist(path):
         task = u.AssetImportTask()
         for field, value in dict(filename=os.path.join(root, "Art", name+".png"),
@@ -24,10 +26,12 @@ def texture(name):
     if not u.DisplayWorkflow.prepare_texture(tex):
         raise RuntimeError("Can't detach machine-specific import history from " + name)
     tex.set_editor_property("never_stream", True)
+    if hasattr(u.TexturePowerOfTwoSetting, "RESIZE_TO_POWER_OF_TWO"):
+        tex.set_editor_property("power_of_two_mode", u.TexturePowerOfTwoSetting.RESIZE_TO_POWER_OF_TWO)
     library.save_asset(path)
     return tex
 
-def material(name, tex=None, glow=0., lit=True, gloss=0.58):
+def material(name, tex=None, glow=0., lit=True, gloss=0.58, relief=0., metal=0., cutout=False):
     path = folder+"/"+name
     mat = library.load_asset(path) if library.does_asset_exist(path) else tools.create_asset(name, folder, u.Material, u.MaterialFactoryNew())
     graph.delete_all_material_expressions(mat)
@@ -52,6 +56,38 @@ def material(name, tex=None, glow=0., lit=True, gloss=0.58):
         output=expression('Multiply',-790,24)
         wire(sample,output,'A')
         wire(colour,output,'B')
+    if cutout:
+        mat.set_editor_property('blend_mode', u.BlendMode.BLEND_MASKED)
+        mat.set_editor_property('opacity_mask_clip_value', .32)
+        if not graph.connect_material_property(sample, "A", u.MaterialProperty.MP_OPACITY_MASK):
+            raise RuntimeError("Foliage alpha")
+    if relief:
+        # Sample the same atlas for high-frequency surface relief. Derivatives
+        # change the chosen mip level with distance, avoiding a distant shimmer.
+        coord = expression('TextureCoordinate', -1190, 850)
+        source = expression('TextureObject', -1190, 518, texture=tex)
+        names = []
+        for value in ["LayerTex", "St"]:
+            item = u.CustomInput()
+            item.set_editor_property('input_name', value)
+            names.append(item)
+        code = """
+float2 delta = float2(0.00086,0);
+float3 lum = float3(0.2126,0.7152,0.0722);
+float3 px = Texture2DSample(LayerTex, LayerTexSampler, St + delta.xy).rgb;
+float3 nx = Texture2DSample(LayerTex, LayerTexSampler, St - delta.xy).rgb;
+float3 py = Texture2DSample(LayerTex, LayerTexSampler, St + delta.yx).rgb;
+float3 ny = Texture2DSample(LayerTex, LayerTexSampler, St - delta.yx).rgb;
+float2 g = float2(dot(nx-px,lum),dot(ny-py,lum));
+return normalize(float3(g * AMPLITUDE,1.0));
+""".replace('AMPLITUDE', str(float(relief)))
+        node = expression('Custom',-610,570,inputs=names,output_type=u.CustomMaterialOutputType.CMOT_FLOAT3,
+                          description='Local surface relief',code=code)
+        wire(source, node, "LayerTex")
+        wire(coord, node, "St")
+        prop(node, "NORMAL")
+    if metal:
+        prop(expression('Constant',-370,342,r=metal),"METALLIC")
     if lit:
         prop(output,"BASE_COLOR")
         prop(expression('Constant',-370,220,r=gloss),"ROUGHNESS")
@@ -63,9 +99,18 @@ def material(name, tex=None, glow=0., lit=True, gloss=0.58):
     if not library.save_asset(path,False):
         raise RuntimeError(path)
 
-material("Patina",glow=.054)
-material("Lacquer",texture("Surfaces"),glow=.11,gloss=.42)
-material("Leaded",texture("Windows"),glow=3.4,gloss=.29)
-material("Filament",glow=13.,lit=False)
-material("Beyond",texture("Workshop"),glow=1.8,lit=False)
+def missing(name):
+    return not library.does_asset_exist(folder+"/"+name)
+
+if missing("Patina"):
+    material("Patina",glow=.054)
+material("Lacquer",texture("Surfaces"),glow=.107,gloss=.53,relief=1.55)
+material("Leaded",texture("Windows"),glow=1.72,gloss=.32)
+material("Filament",glow=8.4,lit=False)
+if missing("Beyond"):
+    material("Beyond",texture("Workshop"),glow=1.8,lit=False)
+material("Balsam", texture("Sprig"),glow=.28,gloss=.67,cutout=True)
+material("Brasswork", texture("Gilt"),glow=.19,gloss=.31,relief=.93,metal=.48)
+material("Drifts", texture("Grain"),glow=.21,gloss=.72,relief=1.45)
+material("Pavement", texture("Grain"),glow=.16,gloss=.35,relief=2.4,metal=.13)
 u.log("VEYS_MATERIALS_READY")

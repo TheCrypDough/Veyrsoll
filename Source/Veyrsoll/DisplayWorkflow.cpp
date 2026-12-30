@@ -1,5 +1,6 @@
 #include "Winter.h"
 #include "Engine/Texture2D.h"
+#include "Sound/SoundWave.h"
 #if WITH_EDITOR
 #include "EditorFramework/AssetImportData.h"
 #endif
@@ -12,6 +13,17 @@ bool UDisplayWorkflow::PrepareTexture(UTexture2D* Texture){
     Texture->Modify();
     Texture->AssetImportData=NewObject<UAssetImportData>(Texture);
     Texture->MarkPackageDirty();
+    return true;
+#else
+    return false;
+#endif
+}
+bool UDisplayWorkflow::PrepareRecording(USoundWave* Recording){
+#if WITH_EDITOR
+    if(!Recording||!Recording->GetPathName().StartsWith(TEXT("/Game/Listening/")))return false;
+    Recording->Modify();
+    Recording->AssetImportData=NewObject<UAssetImportData>(Recording);
+    Recording->MarkPackageDirty();
     return true;
 #else
     return false;
