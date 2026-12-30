@@ -15,7 +15,8 @@ void Maker::Letter(V P,V U,V Up,double H,const FString& Text,C Colour,Paint Whic
     T->SetVerticalAlignment(EVRTA_TextCenter);
     T->SetTextRenderColor(Colour.ToFColorSRGB());
     T->SetCastShadow(false);
-    T->RegisterComponent();
+    T->SetMobility(EComponentMobility::Movable);
+    T->RegisterComponent(); Bind(A);
 }
 
 void Maker::Shopfront(V P,V A,double Width,int Style){

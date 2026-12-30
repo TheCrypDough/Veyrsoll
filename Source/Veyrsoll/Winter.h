@@ -51,6 +51,15 @@ public:
     UPROPERTY() TObjectPtr<class UMaterialInterface> Metal;
     UPROPERTY() TObjectPtr<class UMaterialInterface> Drift;
     UPROPERTY() TObjectPtr<class UMaterialInterface> Road;
+    UPROPERTY() TObjectPtr<class UMaterialInterface> Principals;
+    UPROPERTY() TObjectPtr<class UMaterialInterface> Sitters;
+    UPROPERTY() TObjectPtr<class UMaterialInterface> Neighbours;
+    UPROPERTY() TObjectPtr<class UMaterialInterface> Locks;
+    UPROPERTY() TObjectPtr<class UMaterialInterface> Weave;
+    UPROPERTY() TObjectPtr<class UMaterialInterface> Pigments;
+    UPROPERTY() TObjectPtr<class UMaterialInterface> China;
+    TSharedPtr<struct FVillage> Village;
+    bool bFitting=false, bCarryTest=false;
     FString Hint, Caption;
     float Time=0, Until=0, Started=-1;
     int Focus=-1, Shot=0;
@@ -68,6 +77,8 @@ public:
     void WriteBook();
     void CheckWalk();
     void CheckInput();
+    void CheckFitting();
+    void CheckCarry();
     bool bCheckingInput=false;
     void StartSound();
     void PlayCue(FName Id, float Volume=1.f, float Pitch=1.f);
@@ -108,6 +119,21 @@ class UWinterMemory : public USaveGame {
 public:
     UPROPERTY(SaveGame) int32 Marks=0;
     UPROPERTY(SaveGame) int32 Ending=0;
+    // Private observations and the offline copy of the occupied building.
+    // Connected sessions resolve the shop from the realm, never a guest save.
+    UPROPERTY(SaveGame) int32 Listening=0;
+    UPROPERTY(SaveGame) int32 Address=0;
+    UPROPERTY(SaveGame) int32 Order=0;
+    UPROPERTY(SaveGame) int32 Finish=0;
+    UPROPERTY(SaveGame) int32 Moves=0;
+    UPROPERTY(SaveGame) int32 Promises=0;
+    UPROPERTY(SaveGame) int32 Coins=0;
+    UPROPERTY(SaveGame) TMap<int32,int32> Meetings;
+    UPROPERTY(SaveGame) TMap<int32,FString> LastWords;
+    UPROPERTY(SaveGame) int32 Beyond=0;
+    UPROPERTY(SaveGame) int32 Kin=0;
+    UPROPERTY(SaveGame) int32 Companion=0;
+    UPROPERTY(SaveGame) int32 GuestRole=0;
 };
 
 // Lightweight level anchor. Its preview is transient and never cooked into a map.

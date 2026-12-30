@@ -18,7 +18,7 @@ const V X(1,0,0), Y(0,1,0), Z(0,0,1);
 const C Oak(.115f,.044f,.021f), Iron(.029f,.04f,.055f), Pine(.02f,.125,.093f),
     Brass(.68f,.321f,.078f), Ruby(.38f,.016f,.018f), Ivory(.78f,.69f,.47f),
     Frost(.84f,.91f,1), Ice(.24f,.42f,.58f), Honey(1,.421f,.094f), Coal(.013f,.016f,.024f), Aqua(.18f,.81f,1);
-enum Paint {Plain, Timber, Shop, Bulb, Room, Needles, Alloy, Powder, Setts, Paints};
+enum Paint {Plain, Timber, Shop, Bulb, Room, Needles, Alloy, Powder, Setts, Master, Sitter, Local, Hair, Cloth, Wash, Mask, Paints};
 
 // Real game actors and editor proxies use the same source of geometry. Proxies
 // never enter the level package, the undo buffer, a PIE duplicate or a save.
@@ -55,9 +55,14 @@ struct Maker {
     Section Sections[Paints];
     FRandomStream Dice{8702};
     UWorld* World;
+    AActor* Group=nullptr;
+    void Bind(AActor* Item){
+        if(Group&&Item)Item->AttachToActor(Group,FAttachmentTransformRules::KeepRelativeTransform);
+    }
     UMaterialInterface* Mats[Paints];
     explicit Maker(UWorld* W, AWinterWalk* Walk)
-        : World(W), Mats{Walk->Surface,Walk->Detail,Walk->Lantern,Walk->Glow,Walk->Sky,Walk->Spruce,Walk->Metal,Walk->Drift,Walk->Road} {}
+        : World(W), Mats{Walk->Surface,Walk->Detail,Walk->Lantern,Walk->Glow,Walk->Sky,Walk->Spruce,Walk->Metal,Walk->Drift,Walk->Road,
+            Walk->Principals,Walk->Sitters,Walk->Neighbours,Walk->Locks,Walk->Weave,Walk->Pigments,Walk->China} {}
     double Range(double A,double B){return Dice.FRandRange(float(A),float(B));}
 
     void Panel(V A,V B,V D,V E,C Tint,Paint Which=Plain,int Tile=0) {
@@ -68,7 +73,7 @@ struct Maker {
         S.Points.Append({A,B,D,E});
         S.Indices.Append({I,I+2,I+1});
         if(!D.Equals(E,.0001)) S.Indices.Append({I,I+3,I+2});
-        const bool Atlas=Which==Timber||Which==Shop||Which==Alloy||Which==Powder||Which==Setts;
+        const bool Atlas=Which==Timber||Which==Shop||Which==Alloy||Which==Powder||Which==Setts||Which==Cloth||Which==Wash||Which==Mask;
         const double W=Atlas?.5:1.;
         const UV Origin(W*(Tile%2)+.003,W*(Tile/2)+.003);
         const double Span=W-.006;
@@ -141,6 +146,7 @@ struct Maker {
         E->SetAttenuationRadius(Reach);
         E->SetSourceRadius(15);
         E->SetVolumetricScatteringIntensity(.37f);
+        Bind(L);
     }
     AActor* Bake(V Location=V::ZeroVector,bool Shadows=true){
         auto* Parent=Stamp(World);
@@ -158,6 +164,7 @@ struct Maker {
             M->SetMaterial(i,Mats[i]);
             S=Section();
         }
+        Bind(Parent);
         return Parent;
     }
     void Stop(V P,V Radius){
@@ -165,7 +172,8 @@ struct Maker {
         auto* A=Stamp(World);
         auto* B=NewObject<UBoxComponent>(A);
         A->SetRootComponent(B);B->InitBoxExtent(Radius);B->SetCollisionProfileName(TEXT("BlockAll"));
-        B->SetWorldLocation(P); B->RegisterComponent();
+        B->SetMobility(EComponentMobility::Movable);
+        B->SetWorldLocation(P); B->RegisterComponent(); Bind(A);
     }
     void Strand(V A,V B,double Slack,int Count,bool Leaf=false){
         V Prev=A;

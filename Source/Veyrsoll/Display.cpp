@@ -1,4 +1,5 @@
 #include "Bench.h"
+#include "Residents.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/ExponentialHeightFog.h"
 #include "Components/DirectionalLightComponent.h"
@@ -22,6 +23,13 @@ void AWinterWalk::BuildStreet(){
     Metal=Load(TEXT("/Game/Display/Brasswork.Brasswork"));
     Drift=Load(TEXT("/Game/Display/Drifts.Drifts"));
     Road=Load(TEXT("/Game/Display/Pavement.Pavement"));
+    Principals=Load(TEXT("/Game/Display/SkinPrincipals.SkinPrincipals"));
+    Sitters=Load(TEXT("/Game/Display/SkinSitters.SkinSitters"));
+    Neighbours=Load(TEXT("/Game/Display/SkinNeighbours.SkinNeighbours"));
+    Locks=Load(TEXT("/Game/Display/Curls.Curls"));
+    Weave=Load(TEXT("/Game/Display/Clothing.Clothing"));
+    Pigments=Load(TEXT("/Game/Display/WashInks.WashInks"));
+    China=Load(TEXT("/Game/Display/Porcelain.Porcelain"));
     auto* W=GetWorld();
     Maker B(W,this);
     B.Workshop();
@@ -84,16 +92,16 @@ void AWinterWalk::BuildStreet(){
     for(int s:{-1,1}){
         for(int j=0;j<5;j++){
             const double Pos=-1630+j*645;
-            B.Shopfront(V(Pos,(j==4?459:417)*s,0),Y*s,629, j+(s<0?3:0));
+            if(s<0||j!=3)B.Shopfront(V(Pos,(j==4?459:417)*s,0),Y*s,629, j+(s<0?3:0));
             if(j>1)B.Standard(V(Pos-201,301*s,0));
             B.Fir(V(Pos+248,343*s,0),B.Range(219,359));
         }
         B.Bake();
-        for(int j=0;j<2;j++) B.Shopfront(V(2350+644*j,944*s,0),Y*s,618,4+j+(s<0?1:3));
+        if(s<0)for(int j=0;j<2;j++) B.Shopfront(V(2350+644*j,944*s,0),Y*s,618,4+j+(s<0?1:3));
         if(s==1)for(int j=0;j<5;j++) B.Shopfront(V(4540,(j-2)*707,0),X,696,j+1);
         B.Bake();
         for(int j=0;j<18;j++){
-            double x=B.Range(-2090,4250);
+            double x=B.Range(-2090,s<0?4250:1760);
             B.Fir(V(x,B.Range(1710,3100)*s,0),B.Range(291,980));
         }
         B.Bake();
@@ -103,10 +111,10 @@ void AWinterWalk::BuildStreet(){
         B.Strand(V(x+244,-419,484),V(x-123,419,489),118,42);
     }
     B.Belfry(V(3070,-601,0));
-    B.Fir(V(2610,507,0),894,true);
-    B.Stop(V(2610,507,180),V(95,95,195));
+    B.Fir(V(3432,801,0),894,true);
+    B.Stop(V(3432,801,180),V(95,95,195));
     for(int j=0;j<4;j++){
-        B.Fir(V(2070+j*110,765+j*27,0),B.Range(270,519));
+        B.Fir(V(1890-j*128,765+j*27,0),B.Range(230,359));
         B.Fir(V(2240+j*135,-856+j*63,0),B.Range(313,578));
     }
     B.Bake();
@@ -152,6 +160,8 @@ void AWinterWalk::BuildStreet(){
     B.Locomotive();
     Train=B.Bake(V(3850,0,6));
     B.Lamp(V(3551,-141,193),2827,610);
+    Village=MakeShared<FVillage>();
+    Village->Open(*this);
     if(!W->IsGameWorld())return;
     // Moving motes. Their centres sit at different depths in world space.
     for(int j=0;j<5800;j++){

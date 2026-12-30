@@ -6,9 +6,19 @@ A night train returns empty with a punched ticket for a station six inches below
 
 ## Dhorvess Walk
 
-This is a playable Unreal Engine 5.9 prototype in active development. Follow two paper tickets through the street, find what the public bridge remembers and get two passengers onto the brass rings. The current checkpoint runs a single local journey. The shared world and the city beneath the table are still in development.
+This is a playable Unreal Engine 5.9 prototype in active development. Turn right at the moth mask for the occupied workshop or take two tickets from the red press on the left. Look closely at the second fare. The current checkpoint runs a single local journey. The shared world and the city beneath the table are still in development.
 
 A packaged Windows build starts with **Veyrsoll.exe**. Keep its neighboring folders together. The repository contains the project source and playable assets. It excludes the engine, installed SDKs, generated binaries, save files and private services.
+
+### Move an occupied building
+
+![The Maskhouse being held on the public footbridge, captured in Unreal](Docs/Crossing.jpg)
+
+Walk in through the front door of **Qassurek** and turn left onto the red staircase. Find Yssavet behind the upstairs bench. Use **E** to inspect the unfinished ivory moth, then **E** again to ask her permission. Return outside, face the sign and use **E** to lift the shop. Try **E** on the bridge, then follow the gold corners at the blue houses. Stand just short of the marked garden, place the shop, check the mask again and finish the fitting at the downstairs counter. The payment goes to the seller. The building stays hers.
+
+![Yssavet working upstairs, captured in Unreal](Docs/Workroom.jpg)
+
+After a successful move, face the settled shop and use **F** to compare the two finishes. **E** can take the whole operation home again. The offline save records the last safe site, so quitting during a carry brings the shop back there.
 
 ### Build from source
 
@@ -28,7 +38,8 @@ $Project = (Resolve-Path ./Veyrsoll.uproject).Path
 | --- | --- |
 | WASD, mouse or arrow keys | Walk and look |
 | Left Shift, Space, right mouse | Run, jump, inspect a detail |
-| E | Take a ticket, listen or talk |
+| E | Inspect, talk, take a fare, lift or place |
+| F | Change the settled Maskhouse finish after a move |
 | R | Leave a shadow to retrace your steps |
 | Tab | Switch between your height and the height of a visitor to the workshop |
 | 1 or 2 | Answer the conductor |
@@ -42,6 +53,10 @@ The first journey uses a local Unreal save. **P** then **N** starts a temporary 
 
 Launch a separate test process with `-TestControls` for simulated mouse and key input, `-TestWalk` for the train or `-TestWalk -LampRoute` for the second choice. These runs use the real player movement component and a private in-memory notebook. Look for `VEYS_INPUT_TEST PASS` or `VEYS_WALK_TEST PASS` in the game log. The walking test also writes screenshots under the game's Saved directory. These checks cover the local route and serialization.
 
+Use `-TestCarry` for the complete occupied-shop round trip. The test walks the character into the shop, climbs the stairs, obtains the grant, checks the public-path refusal, tries both finishes at a matching sightline, visits the back door, fits one mask and brings the shop back. The success marker is `VEYS_LIFT PASS`. Use `-TestPortraits` to inspect the character surfaces.
+
 ### Art and audio
 
 The textures in `Art` and the original score and foley in `Content/Listening` were created for this project with image and audio generation tools. The lettering uses EB Garamond and Inter, distributed with their SIL Open Font Licenses in `Resources/Lettering`. The editor scripts in `Tools` are for authoring the map, materials and recordings. Play uses the checked-in Unreal assets directly.
+
+The original fictional portrait atlases are fitted to articulated characters by `Tools/fit.mjs` using MediaPipe Tasks Vision. The topology is adapted from MediaPipe under the [Apache License](Resources/Cast/media-license.txt). No camera is used. The model and authoring packages are unnecessary at runtime. The fitted surface coordinates are in `Resources/Cast/Residents.json`.

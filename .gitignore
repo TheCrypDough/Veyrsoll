@@ -26,3 +26,13 @@ Config/DefaultGameUserSettings.ini
 # Unreal may auto-create private, machine-specific font faces on a workstation.
 # The packaged fonts and their licenses are in Resources/Lettering instead.
 /Content/Lettering/
+# Local realm, generated bindings, private identities and evaluation data
+/World/node_modules/
+/World/spacetimedb/node_modules/
+/World/spacetimedb/dist/
+/World/generated/
+/World/.spacetime/
+/World/.runtime/
+**/spacetimedb.local.json
+**/spacetime.local.json
+**/.env

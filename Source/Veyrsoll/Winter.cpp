@@ -1,4 +1,6 @@
 #include "Winter.h"
+#include "Residents.h"
+#include "Maskhouse.h"
 #include "Bench.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
@@ -52,7 +54,9 @@ void AWinterGuest::BeginPlay(){
 void AWinterWalk::BeginPlay(){
     Super::BeginPlay();
     bCheckingInput=FParse::Param(FCommandLine::Get(),TEXT("TestControls"));
-    Testing=bCheckingInput||FParse::Param(FCommandLine::Get(),TEXT("TestWalk"));
+    bFitting=FParse::Param(FCommandLine::Get(),TEXT("TestPortraits"));
+    bCarryTest=FParse::Param(FCommandLine::Get(),TEXT("TestCarry"));
+    Testing=bCarryTest||bFitting||bCheckingInput||FParse::Param(FCommandLine::Get(),TEXT("TestWalk"));
     if(!Testing && UGameplayStatics::DoesSaveGameExist(Chapter,0)){
         Notebook=Cast<UWinterMemory>(UGameplayStatics::LoadGameFromSlot(Chapter,0));
     }
@@ -92,6 +96,7 @@ void AWinterGuest::Tick(float Delta){
     }
     if(PC->WasInputKeyJustPressed(EKeys::Tab))W->SetView(!W->Wide);
     if(W->Wide)return;
+    if(PC->WasInputKeyJustPressed(EKeys::F)&&W->Village&&W->Village->House)W->Village->House->Use(*W,6);
     if(PC->WasInputKeyJustPressed(EKeys::One))W->Interact(1);
     else if(PC->WasInputKeyJustPressed(EKeys::Two))W->Interact(2);
     else if(PC->WasInputKeyJustPressed(EKeys::E))W->Interact();
@@ -149,6 +154,7 @@ void AWinterWalk::RestartJourney(){
     // A replay uses another notebook. It cannot overwrite the first journey.
     Restoring=true;
     Notebook=CastChecked<UWinterMemory>(UGameplayStatics::CreateSaveGameObject(UWinterMemory::StaticClass()));
+    if(Village&&Village->House)Village->House->Recall(*this);
     bPauseMenu=Inspect=bPaired=Wide=false;
     Started=-1;
     Trail.Reset();
@@ -176,6 +182,7 @@ void AWinterWalk::Interact(int Choice){
         }
         return;
     }
+    if(Village&&Village->Speak(*this,Choice))return;
     if(Focus==0){
         if(!(Notebook->Marks&1)){
             Notebook->Marks|=1;
@@ -277,7 +284,11 @@ void AWinterWalk::Tick(float Delta){
     if(Focus==0)Hint=Steps&1?TEXT("E   Read the ticket"):TEXT("E   Take the two tickets");
     else if(Focus==1)Hint=Steps&2?TEXT("R   Call your shadow"):TEXT("E   Listen beneath the boards");
     else if(Focus==2 && Steps&4)Hint=TEXT("E   Decide who boards");
-    else if(!(Steps&1))Hint=TEXT("Find the red fare press on the left");
+    else if(!(Steps&1)){
+        Hint=Notebook->Order?TEXT("Find the red fare press across from Qassurek"):
+            Notebook->Moves?TEXT("Walk into Qassurek in the gardens on the far bank"):
+            TEXT("Visit the mask shop on the right or take a fare on the left");
+    }
     else if(!(Steps&2))Hint=TEXT("Cross the bridge and listen at its centre");
     else if(!(Steps&4))Hint=Focus==2?TEXT("Stand on a ring, press R, then run to the other"):TEXT("Find the two brass rings at the train");
     else Hint=TEXT("Return to the station");
@@ -297,6 +308,9 @@ void AWinterWalk::Tick(float Delta){
         FVector Location=Centre+FVector(-5110*FMath::Cos(A),-5110*FMath::Sin(A),3110);
         Lookout->SetActorLocationAndRotation(Location,(Centre-Location).Rotation());
     }
-    if(bCheckingInput)CheckInput();
+    if(Village)Village->Think(*this,Delta,P);
+    if(bCarryTest)CheckCarry();
+    else if(bFitting)CheckFitting();
+    else if(bCheckingInput)CheckInput();
     else if(Testing)CheckWalk();
 }

@@ -109,9 +109,37 @@ void Maker::Workshop(){
     // The full-sized walls, spools and enormous adjustable lamp sit beyond the
     // model's varnished table edge. Each card is independently visible in depth.
     V Centre(1760,0,0);
+    // Close the workshop over the diorama. The cornice hides the meeting
+    // edges of the four vaulted window bays, even from the tabletop camera.
+    const C Walnut(.17f,.115f,.143f);
+    for(int j=-5;j<=5;j++){
+        V Crossbeam=Centre+X*(j*3410)+Z*11280;
+        for(int k=-3;k<=3;k++)
+            Card(Crossbeam+Y*(k*5430),X*1711,-Y*2720,Walnut,Timber,1);
+        Block(Crossbeam-Z*239,X*184,Y*18950,Z*299,Walnut,Timber,1);
+        Block(Crossbeam-Z*576,X*234,Y*18950,Z*62,Walnut,Timber,1);
+        Block(Crossbeam-Z*637,X*194,Y*18950,Z*12,Brass*.25f);
+    }
     for(int i=0;i<4;i++){
         V D=i==0?X:i==1?Y:i==2?-X:-Y, U=Z^D;
         Card(Centre+D*18600+Z*3550,U*18610,-Z*7770,Frost,Room);
+        V Fascia=Centre+D*18200+Z*10960;
+        Block(Fascia,D*543,U*18750,Z*583,Walnut,Timber,1);
+        Block(Fascia-Z*371,D*884,U*18811,Z*122,Walnut*1.7f,Timber,1);
+        Block(Fascia-Z*526,D*893,U*18837,Z*58,Brass*.32f);
+        for(int post=-6;post<=6;post++){
+            const V Pole=Fascia+U*(post*2850);
+            Line(Pole-D*37-Z*1660,Pole-D*1810-Z*141,124,Walnut);
+            if(post==6)continue;
+            const V Wire=Pole-D*870-Z*794;
+            V Tail=Wire;
+            for(int j=1;j<=17;j++){
+                V Q=Wire+U*(2850.*j/17.)-Z*(961.*FMath::Sin(PI*j/17.));
+                Line(Tail,Q,11.,Iron);
+                Bead(Q-Z*23,37,j%3?Honey:Ivory);
+                Tail=Q;
+            }
+        }
         V Shelf=Centre+D*13000;
         for(int n:{-1,1})for(int j=0;j<7;++j){
             double W=Range(430,981),H=Range(4650,8370);
@@ -144,6 +172,13 @@ void Maker::Workshop(){
         double h=Range(980,2062);
         Rod(Base,Base+Z*h,481,481,i%2?Ruby:Pine,32);
         for(double v:{0.,h})Rod(Base+Z*v,Base+Z*(v+130),596,596,Oak,32);
+        for(int j=0;j<32;j++){
+            const V A=X*FMath::Cos(j*PI/16.)+Y*FMath::Sin(j*PI/16.);
+            const V D=X*FMath::Cos((j+1)*PI/16.)+Y*FMath::Sin((j+1)*PI/16.);
+            V Mid=Base+Z*(h+129);
+            Panel(Mid+A*82,Mid+D*82,Mid+D*596,Mid+A*596,Oak);
+            Panel(Mid+A*134,Mid+D*134,Mid+D*451,Mid+A*451,Ivory*.47f);
+        }
         for(double v=110;v<h;v+=59)Circle(Base+Z*v,X,Y,486,5,Brass*.48f,24);
     }
 }

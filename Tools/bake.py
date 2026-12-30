@@ -104,13 +104,31 @@ def missing(name):
 
 if missing("Patina"):
     material("Patina",glow=.054)
-material("Lacquer",texture("Surfaces"),glow=.107,gloss=.53,relief=1.55)
-material("Leaded",texture("Windows"),glow=1.72,gloss=.32)
-material("Filament",glow=8.4,lit=False)
+if missing("Lacquer"):
+    material("Lacquer",texture("Surfaces"),glow=.107,gloss=.53,relief=1.55)
+if missing("Leaded"):
+    material("Leaded",texture("Windows"),glow=1.72,gloss=.32)
+if missing("Filament"):
+    material("Filament",glow=8.4,lit=False)
 if missing("Beyond"):
     material("Beyond",texture("Workshop"),glow=1.8,lit=False)
-material("Balsam", texture("Sprig"),glow=.28,gloss=.67,cutout=True)
-material("Brasswork", texture("Gilt"),glow=.19,gloss=.31,relief=.93,metal=.48)
-material("Drifts", texture("Grain"),glow=.21,gloss=.72,relief=1.45)
-material("Pavement", texture("Grain"),glow=.16,gloss=.35,relief=2.4,metal=.13)
+if missing("Balsam"):
+    material("Balsam", texture("Sprig"),glow=.28,gloss=.67,cutout=True)
+if missing("Brasswork"):
+    material("Brasswork", texture("Gilt"),glow=.19,gloss=.31,relief=.93,metal=.48)
+if missing("Drifts"):
+    material("Drifts", texture("Grain"),glow=.21,gloss=.72,relief=1.45)
+if missing("Pavement"):
+    material("Pavement", texture("Grain"),glow=.16,gloss=.35,relief=2.4,metal=.13)
+for sheet in ("Principals", "Neighbours", "Sitters"):
+    if missing("Skin"+sheet):
+        material("Skin"+sheet,texture(sheet),glow=.44,gloss=.61,relief=.24)
+if missing("Clothing"):
+    material("Clothing",texture("Brocade"),glow=.22,gloss=.67,relief=1.25)
+if missing("Curls"):
+    material("Curls",texture("Locks"),glow=.21,gloss=.63,cutout=True)
+if missing("WashInks"):
+    material("WashInks",texture("Wash"),glow=.61,gloss=.86,relief=.47)
+if missing("Porcelain"):
+    material("Porcelain",texture("Masques"),glow=.56,gloss=.21,relief=.51,metal=.08)
 u.log("VEYS_MATERIALS_READY")

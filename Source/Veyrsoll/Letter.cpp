@@ -1,4 +1,5 @@
 #include "Winter.h"
+#include "Maskhouse.h"
 #include "CanvasItem.h"
 #include "Engine/Canvas.h"
 #include "Engine/Font.h"
@@ -127,6 +128,12 @@ void AWinterLetter::DrawHUD(){
         (Marks&1)?TEXT("The public crossing"):TEXT("The night train");
     if(Walk->Notebook->Ending==1)Track=TEXT("The empty platform");
     if(Walk->Notebook->Ending==2)Track=TEXT("Below the boards");
+    if(Walk->Village&&Walk->Village->House){
+        const auto& Shop=*Walk->Village->House;
+        if(Shop.Carrying)Track=TEXT("A house in your hands");
+        else if(Shop.Active!=FMaskhouse::None||(!Marks&&!Walk->Notebook->Order))
+            Track=Walk->Notebook->Order?TEXT("A fitting delivered"):TEXT("The moth in the window");
+    }
     Type(TEXT("D H O R V E S S   W A L K"),39*Scale,37*Scale,10,Gold,false,1);
     Type(Track,37*Scale,72*Scale,22,Pearl,true,1);
     Type(TEXT("TAB    Table view        H    Hide        P    Options"),W-38*Scale,40*Scale,10,Muted,false,-1);
